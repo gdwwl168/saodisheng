@@ -1180,9 +1180,9 @@ main {
       <div class="panel-card" style="flex:1;overflow-y:auto;">
         <div class="panel-title">操作说明</div>
         <div class="controls-info">
-          <div class="control-item"><span class="key-badge">←</span><span class="key-badge">→</span> 左右移动</div>
-          <div class="control-item"><span class="key-badge">↓</span> 软降</div>
-          <div class="control-item"><span class="key-badge">↑</span> 旋转</div>
+          <div class="control-item"><span class="key-badge">←</span><span class="key-badge">→</span> 或 <span class="key-badge">A</span><span class="key-badge">D</span> 左右移动</div>
+          <div class="control-item"><span class="key-badge">↓</span> 或 <span class="key-badge">S</span> 软降</div>
+          <div class="control-item"><span class="key-badge">↑</span> 或 <span class="key-badge">W</span> 旋转</div>
           <div class="control-item"><span class="key-badge">Space</span> 硬降</div>
           <div class="control-item"><span class="key-badge">P</span> 暂停</div>
           <div class="control-item"><span class="key-badge">R</span> 重新开始</div>
@@ -1922,16 +1922,16 @@ document.addEventListener('keydown', (e) => {
 
   e.preventDefault();
   switch (e.key) {
-    case 'ArrowLeft': movePiece(-1, 0); break;
-    case 'ArrowRight': movePiece(1, 0); break;
-    case 'ArrowDown': downHeld = true; movePiece(0, 1); break;
-    case 'ArrowUp': rotatePiece(); break;
+    case 'ArrowLeft': case 'a': case 'A': movePiece(-1, 0); break;
+    case 'ArrowRight': case 'd': case 'D': movePiece(1, 0); break;
+    case 'ArrowDown': case 's': case 'S': downHeld = true; movePiece(0, 1); break;
+    case 'ArrowUp': case 'w': case 'W': rotatePiece(); break;
     case ' ': hardDrop(); break;
   }
 });
 
 document.addEventListener('keyup', (e) => {
-  if (e.key === 'ArrowDown') downHeld = false;
+  if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') downHeld = false;
 });
 
 // 触屏控制

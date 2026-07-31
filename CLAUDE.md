@@ -84,7 +84,47 @@ python .grok/skills/saodi-read/scripts/query_library.py --book 技术与文明
 
 ---
 
-## 6. 可复用话术
+## 6. 文章库发表
+
+用户说「发表到文章库」时，将文章写入 `saodi-do-data.js`。
+
+### 数据格式
+
+```js
+{
+  id: 'english-slug',          // 唯一 id，用于 URL #hash
+  title: '文章标题',
+  subtitle: '',
+  date: 'YYYY-MM-DD',
+  tags: ['标签1', '标签2'],    // 可用标签见下方
+  source: '来源书目或出处',
+  meta: '元信息一行',
+  summary: '列表摘要（1-2句）',
+  bodyHtml: `…`               // 正文 HTML，用 <p><h2><blockquote><strong> 等
+}
+```
+
+### 标签池（与 saodi-do.html TAG_ORDER 对齐）
+
+`历史` `心理` `财经` `科学` `文学` `商业` `健康` `哲学` `教育` `社会` `人物` `技术` `成长`
+
+`读后感` 标签仅内部标记，不显示在筛选芯片中。
+
+### 发表步骤
+
+1. **生成正文 HTML**：语义标签用 `<p>` `<h2>` `<blockquote>` `<strong>` `<ol>` `<ul>` `<table>` 等
+2. **分配 id**：英文 slug，如 `sushi-xiaoyao-you`
+3. **选标签**：从标签池选 1-3 个
+4. **插入数据**：在 `saodi-do-data.js` 末尾 `  ]\n};` 前插入新条目（前一对象 `}` 后加 `,`）
+5. **更新日期**：将 `updatedAt` 改为当天日期
+6. **验证**：`tail` 确认文件尾部结构完整
+
+### 注意事项
+
+- `no` 字段只在关联 notes-data.js 书序时填写，其他文章省略由系统自动分配
+- `bodyHtml` 用模板字符串反引号包裹，内部 HTML 用单引号
+- 插入位置在倒数第二篇文章 `}` 后加逗号再追加新对象
+- 不擅自 commit / push
 
 1. 「从阅读库找出关于『认知科学』的所有划线，整理成学习笔记」
 2. 「基于最近一个月读的书和评论，策划 5 个公众号选题」
