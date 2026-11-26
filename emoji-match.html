@@ -106,6 +106,7 @@ body {
 .chip.selected { border-color: var(--accent); background: rgba(139,69,19,0.06); transform: scale(1.03); }
 
 .emoji-chip { font-size: 2.2em; padding: 18px 10px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.author-chip { font-size: 1.5em; font-weight: 700; font-family: 'Noto Serif SC', serif; color: var(--accent); letter-spacing: 0.08em; line-height: 1.3; }
 .text-chip {
   font-size: 0.95em; line-height: 1.4; letter-spacing: 0.04em;
   font-weight: 600; padding: 16px 14px;
@@ -187,6 +188,7 @@ body {
   .lb-panel { width: 100%; min-width: 0; max-width: 400px; }
   .game-board { gap: 8px 14px; }
   .emoji-chip { font-size: 1.6em; padding: 14px 8px; }
+  .author-chip { font-size: 1.1em; }
   .text-chip { font-size: 0.8em; padding: 12px 10px; }
 }
 </style>
@@ -355,6 +357,12 @@ if (!CORPUS[corpusId] || !CORPUS[corpusId].items) corpusId = 'ddj';
 
 function getCorpus() { return CORPUS[corpusId] || CORPUS.ddj; }
 function unitLabel() { return corpusId === 'ddj' ? '章' : '篇'; }
+// 左栏显示「朝代 · 作者」的语料（道德经、苏轼保持原样）
+const AUTHOR_CORPORA = { xiaoxue: 1, junior: 1, gaokao: 1 };
+function isAuthorCorpus() { return !!AUTHOR_CORPORA[corpusId]; }
+function authorLabel(p) {
+  return p.dynasty ? (p.dynasty + ' · ' + p.author) : (p.author || '');
+}
 function shortLine(text, max) {
   max = max || 18;
   const t = String(text || '').replace(/\s+/g, '');
@@ -374,8 +382,27 @@ function buildPairPool() {
       const body = shortLine(item.text, 16);
       text = item.title ? (item.title + ' · ' + body) : body;
     }
-    return { ch, emoji, hint, text, title: item.title || '' };
+    return { ch, emoji, hint, text, title: item.title || '', author: item.author || '', dynasty: item.dynasty || '' };
   });
+}
+// 作者模式下同一轮只取不同作者，避免左栏出现重复卡片
+function pickDistinctAuthors(pool, count) {
+  const byAuthor = new Map();
+  pool.forEach((p, i) => {
+    const a = p.author || ('__' + i);
+    if (!byAuthor.has(a)) byAuthor.set(a, []);
+    byAuthor.get(a).push(i);
+  });
+  const picked = shuffle([...byAuthor.keys()]).slice(0, count).map(a => {
+    const arr = byAuthor.get(a);
+    return arr[Math.floor(Math.random() * arr.length)];
+  });
+  if (picked.length < count) {
+    const used = new Set(picked);
+    const rest = shuffle([...Array(pool.length).keys()].filter(i => !used.has(i)));
+    picked.push(...rest.slice(0, count - picked.length));
+  }
+  return picked;
 }
 function refreshCorpusBar() {
   const bar = document.getElementById('corpusBar');
@@ -407,14 +434,18 @@ function updateModeChrome() {
   const labels = document.getElementById('colLabels');
   if (!btn || !tip || !labels) return;
   const name = getCorpus().name;
+  const authorMode = isAuthorCorpus();
+  const textLeft = authorMode ? '✍️ 朝代 · 作者' : '🖼️ Emoji 图像';
   if (gameMode === 'number') {
-    btn.textContent = '📜 Emoji↔首句';
+    btn.textContent = authorMode ? '📜 作者↔首句' : '📜 Emoji↔首句';
     tip.textContent = '【' + name + '】先点左边的序号，再点右边的 Emoji。配对成功变绿，失败则红闪退回。';
     labels.innerHTML = '<span>🔢 序号</span><span>🖼️ Emoji</span>';
   } else {
     btn.textContent = '🔢 数字↔Emoji';
-    tip.textContent = '【' + name + '】先点左边的 Emoji，再点右边的首句。配对成功变绿，失败则红闪退回。全部连对即通关。';
-    labels.innerHTML = '<span>🖼️ Emoji 图像</span><span>📜 ' + (corpusId === 'ddj' ? '章节首句' : '篇目首句') + '</span>';
+    tip.textContent = authorMode
+      ? '【' + name + '】先点左边的「朝代 · 作者」，再点右边的篇目首句。配对成功变绿，失败则红闪退回。全部连对即通关。'
+      : '【' + name + '】先点左边的 Emoji，再点右边的首句。配对成功变绿，失败则红闪退回。全部连对即通关。';
+    labels.innerHTML = '<span>' + textLeft + '</span><span>📜 ' + (corpusId === 'ddj' ? '章节首句' : '篇目首句') + '</span>';
   }
 }
 
@@ -480,14 +511,18 @@ function restart() {
 
   const pool = buildPairPool();
   const count = Math.min(levels[currentLevel], pool.length);
-  // 从当前语料随机抽 count 对
-  const picked = shuffle([...Array(pool.length).keys()]).slice(0, count);
+  // 从当前语料随机抽 count 对（作者模式保证本轮作者不重复）
+  const picked = isAuthorCorpus()
+    ? pickDistinctAuthors(pool, count)
+    : shuffle([...Array(pool.length).keys()]).slice(0, count);
   pairs = picked.map(i => ({
     ch: pool[i].ch,
     emoji: pool[i].emoji,
     hint: pool[i].hint,
     text: pool[i].text,
     title: pool[i].title,
+    author: pool[i].author,
+    dynasty: pool[i].dynasty,
     matched: false
   }));
 
@@ -516,8 +551,11 @@ function restart() {
       const dbl = corpusId === 'ddj'
         ? ` ondblclick="window.open('daodejing.html#${pairs[tIdx].ch}','_blank')" title="双击打开第${pairs[tIdx].ch}章"`
         : ` title="${pairs[tIdx].title || ''}"`;
+      const leftChip = isAuthorCorpus()
+        ? `<span style="font-size:0.4em;opacity:0.5;letter-spacing:0;">${eNum}</span> ${authorLabel(pairs[eIdx])}`
+        : `<span style="font-size:0.45em;opacity:0.5;">${eNum}</span> ${pairs[eIdx].emoji} <span style="font-size:0.6em;opacity:0.6;">${pairs[eIdx].hint}</span>`;
       html += `<div class="game-row">
-        <div class="chip emoji-chip" id="e-${eIdx}" onclick="selectEmoji(${eIdx})" data-pair="${eIdx}"><span style="font-size:0.45em;opacity:0.5;">${eNum}</span> ${pairs[eIdx].emoji} <span style="font-size:0.6em;opacity:0.6;">${pairs[eIdx].hint}</span></div>
+        <div class="chip emoji-chip${isAuthorCorpus() ? ' author-chip' : ''}" id="e-${eIdx}" onclick="selectEmoji(${eIdx})" data-pair="${eIdx}" title="${isAuthorCorpus() ? authorLabel(pairs[eIdx]) : pairs[eIdx].hint}">${leftChip}</div>
         <div class="chip text-chip" id="t-${tIdx}" onclick="selectText(${tIdx})"${dbl} data-pair="${tIdx}"><span style="font-size:0.6em;opacity:${diffOpacity[diffLevel]};">${tNum}</span>${pairs[tIdx].text}</div>
       </div>`;
     }
